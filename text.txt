@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://naveenkumar-kanniyappan.netlify.app/sitemap.xml
