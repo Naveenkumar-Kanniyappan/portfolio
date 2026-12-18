@@ -49,5 +49,26 @@ document.getElementById('year').textContent=new Date().getFullYear();
 const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('visible');observer.unobserve(entry.target)}}),{threshold:.12});
 document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
 </script>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm';
+const portfolioDb=createClient('https://ziplxkjsnmeptmwmbvex.supabase.co','sb_publishable_amkDl4hPQ1JLlohA0owFVw_3WoKvzMx');
+try {
+  const {data,error}=await portfolioDb.from('portfolio_content').select('section_key,content,sort_order').eq('is_published',true).order('sort_order');
+  if(error) throw error;
+  const main=document.querySelector('main');
+  for(const item of (data||[])){
+    if(typeof item.content?.html!=='string') continue;
+    let section=document.getElementById(item.section_key);
+    if(section){section.innerHTML=item.content.html;}
+    else {section=document.createElement('section');section.id=item.section_key;section.className='section';section.innerHTML=item.content.html;main.appendChild(section);}
+  }
+  if(window.IntersectionObserver){
+    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('visible');observer.unobserve(entry.target)}}),{threshold:.12});
+    document.querySelectorAll('.reveal:not(.visible)').forEach(el=>observer.observe(el));
+  }
+} catch(error) { console.warn('Portfolio content is using the built-in fallback because Supabase could not be reached.',error); }
+</script>
+
 </body>
 </html>
