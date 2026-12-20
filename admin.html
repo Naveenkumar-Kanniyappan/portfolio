@@ -53,6 +53,17 @@
   <div class="tool-grid"><button id="alignLeft">Align left</button><button id="alignCenter">Center text</button><button id="alignRight">Align right</button><button id="clearStyles">Clear styles</button></div>
   <div class="tool-section"><h4>LAYERS</h4><div id="layers" class="layer-list"></div><div class="tool-grid" style="margin-top:7px"><button id="layerUp">Move up</button><button id="layerDown">Move down</button></div></div>
  </div>
+ <div class="tool-section"><h4>GLOBAL WEBSITE DESIGN</h4><p class="tool-help">These settings apply across every public page.</p>
+  <div class="field"><label>Primary color</label><input id="themePrimary" type="color" value="#1769e0"></div>
+  <div class="field"><label>Accent color</label><input id="themeSecondary" type="color" value="#46d7e8"></div>
+  <div class="field"><label>Dark / hero color</label><input id="themeDark" type="color" value="#071426"></div>
+  <div class="field"><label>Light background</label><input id="themeSurface" type="color" value="#f5f8fc"></div>
+  <div class="field"><label>Body font</label><select id="themeFont"><option>DM Sans</option><option>Inter</option><option>Manrope</option><option>Roboto</option><option>Plus Jakarta Sans</option><option>Outfit</option><option>Space Grotesk</option></select></div>
+  <div class="field"><label>Heading font</label><select id="themeHeading"><option>Space Grotesk</option><option>Manrope</option><option>Outfit</option><option>Plus Jakarta Sans</option><option>Inter</option><option>DM Sans</option></select></div>
+  <div class="field"><label>Animation style</label><select id="themeAnimation"><option value="smooth">Smooth motion</option><option value="energetic">Energetic</option><option value="minimal">Minimal</option><option value="none">No animations</option></select></div>
+  <div class="field"><label>Card corner radius (px)</label><input id="themeRadius" type="number" min="0" max="32" value="13"></div>
+  <button id="saveTheme" class="primary" style="width:100%">Save global design</button><p id="themeStatus" class="tool-help"></p>
+ </div>
  <div class="tool-section"><h4>SECTION</h4><div class="field"><label>Section title</label><input id="sectionTitle"></div><button id="saveTitle" style="width:100%">Update section title</button><button id="deleteSection" class="danger" style="width:100%;margin-top:6px">Delete section</button></div>
  <p id="appError" class="error"></p>
 </aside>
@@ -64,10 +75,13 @@ const db=createClient('https://ziplxkjsnmeptmwmbvex.supabase.co','sb_publishable
 const $=id=>document.getElementById(id);let rows=[],selected=null,doc=null,active=null,undoStack=[],redoStack=[],previewOnly=false,dragState=null;
 document.documentElement.dataset.theme=localStorage.getItem('portfolio-admin-theme')||'dark';
 $('themeBtn').onclick=()=>{let t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('portfolio-admin-theme',t)};
+function readTheme(){const s=window.__siteTheme||{};const vals={themePrimary:s.primary||'#1769e0',themeSecondary:s.secondary||'#46d7e8',themeDark:s.dark||'#071426',themeSurface:s.surface||'#f5f8fc',themeFont:s.font||'DM Sans',themeHeading:s.headingFont||'Space Grotesk',themeAnimation:s.animation||'smooth',themeRadius:s.radius||'13'};Object.entries(vals).forEach(([id,v])=>{if($(id))$(id).value=v})}
+async function loadTheme(){const {data,error}=await db.from('site_design_settings').select('settings').eq('setting_key','global').single();if(error)throw error;window.__siteTheme=data.settings||{};readTheme()}
+$('saveTheme').onclick=async()=>{try{const settings={primary:$('themePrimary').value,secondary:$('themeSecondary').value,dark:$('themeDark').value,surface:$('themeSurface').value,font:$('themeFont').value,headingFont:$('themeHeading').value,animation:$('themeAnimation').value,radius:$('themeRadius').value};const {error}=await db.from('site_design_settings').upsert({setting_key:'global',settings,updated_at:new Date().toISOString(),updated_by:(await db.auth.getUser()).data.user.id},{onConflict:'setting_key'});if(error)throw error;$('themeStatus').textContent='Global design saved. Refresh the public website to see changes.';setStatus('Global design settings saved ✓')}catch(e){err('themeStatus',e)}};
 function err(id,e){$(id).textContent=e?.message||String(e)}
 function setStatus(s){$('status').textContent=s}
 function showApp(user){$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('userLabel').textContent=user.email||'Admin'}
-async function authorize(user){const {data,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();if(error)throw error;if(!data){await db.auth.signOut();throw Error('This account is not authorized as an admin.')}showApp(user);await loadSections()}
+async function authorize(user){const {data,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();if(error)throw error;if(!data){await db.auth.signOut();throw Error('This account is not authorized as an admin.')}showApp(user);await loadTheme();await loadSections()}
 async function loadSections(){const {data,error}=await db.from('portfolio_content').select('*').order('sort_order');if(error)throw error;rows=data||[];renderSections();if(selected)selected=rows.find(x=>x.id===selected.id)||null;if(!selected&&rows.length)selected=rows[0];if(selected)openSection(selected)}
 function renderSections(){$('sectionList').replaceChildren();rows.forEach(r=>{let b=document.createElement('button');b.className='section-item'+(selected?.id===r.id?' active':'');let n=document.createElement('span');n.textContent=r.title;let p=document.createElement('span');p.className='pill';p.textContent=r.is_published?'LIVE':'DRAFT';b.append(n,p);b.onclick=()=>openSection(r);$('sectionList').append(b)})}
 function openSection(r){selected=r;active=null;undoStack=[];redoStack=[];$('currentTitle').textContent=r.title;$('currentMeta').textContent=r.section_key;$('sectionTitle').value=r.title;$('publish').textContent=r.is_published?'Unpublish':'Publish';$('emptyProps').classList.remove('hidden');$('props').classList.add('hidden');$('selectionType').textContent='NONE';renderSections();let f=$('previewFrame');f.onload=()=>loadIntoCanvas();if(f.contentDocument?.readyState==='complete')loadIntoCanvas()}
